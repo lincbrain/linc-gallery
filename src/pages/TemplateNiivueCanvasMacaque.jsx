@@ -226,6 +226,66 @@ function makeEmptyGrid(sourceHeader, name) {
   });
 }
 
+// A small "i" button that shows a short note on hover, keyboard focus or tap.
+// The note is placed under the row, inside the sidebar, so it is never clipped.
+function InfoButton({ id, label, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      style={{ alignSelf: "center", display: "inline-flex", marginLeft: "6px" }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
+        style={{
+          display: "inline-flex",
+          padding: 0,
+          border: "none",
+          background: "none",
+          cursor: "help",
+          color: open ? "var(--ifm-color-emphasis-800)" : "#888",
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.3" />
+          <circle cx="8" cy="4.8" r="0.95" fill="currentColor" />
+          <rect x="7.3" y="6.9" width="1.4" height="5" rx="0.7" fill="currentColor" />
+        </svg>
+      </button>
+      <span
+        role="tooltip"
+        id={id}
+        style={{
+          display: open ? "block" : "none",
+          position: "absolute",
+          top: "100%",
+          left: "21px",
+          right: 0,
+          zIndex: 10,
+          marginTop: "2px",
+          padding: "6px 8px",
+          fontSize: "0.8em",
+          lineHeight: 1.4,
+          color: "var(--ifm-font-color-base)",
+          background: "var(--ifm-background-surface-color)",
+          border: "1px solid var(--ifm-color-emphasis-300)",
+          borderRadius: "4px",
+          boxShadow: "0 2px 6px rgba(0, 0, 0, 0.15)",
+        }}
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
 function TemplateViewer() {
   const canvasRef = React.useRef(null);
   const niivue = React.useRef(null);
@@ -429,16 +489,17 @@ function TemplateViewer() {
   const noteStyle = { fontSize: "0.8em", color: "#888", marginLeft: "5px" };
   // A flex row keeps a wrapped label's second line aligned with its first,
   // instead of falling back under the checkbox.
-  const checkboxRow = (id, label, checked, disabled, onChange) => (
-    <div style={{ display: "flex", alignItems: "baseline" }}>
+  const checkboxRow = (id, label, checked, disabled, onChange, info = null) => (
+    <div style={{ display: "flex", alignItems: "baseline", position: "relative" }}>
       <input type="checkbox" id={id} checked={checked} disabled={disabled} onChange={onChange} style={{ flexShrink: 0 }} />
       <label htmlFor={id} style={{ marginLeft: "5px" }}>
         {label}
       </label>
+      {info}
     </div>
   );
-  const layerCheckbox = (key, label, disabled = !isReady) =>
-    checkboxRow(`template-${key}`, label, visible[key], disabled, toggle(key));
+  const layerCheckbox = (key, label, disabled = !isReady, info = null) =>
+    checkboxRow(`template-${key}`, label, visible[key], disabled, toggle(key), info);
 
   const blockfaceReady = isReady && blockfaceStatus.state === "ready";
   const cellLeft = { padding: "6px", borderTop: "none", borderBottom: "none", borderLeft: "none", borderRight: "1px solid var(--ifm-color-emphasis-300)", background: "var(--ifm-background-color)" };
@@ -454,7 +515,14 @@ function TemplateViewer() {
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
           {layerCheckbox("soma", "Intra-soma signal fraction")}
           {layerCheckbox("neurite", "Intra-neurite signal fraction")}
-          {layerCheckbox("blockface", "Blockface photo", !blockfaceReady)}
+          {layerCheckbox(
+            "blockface",
+            "Blockface photo",
+            !blockfaceReady,
+            <InfoButton id="template-blockface-info" label="About the blockface photo">
+              The blockface photo is a larger download (188 MB), so its checkbox turns on a little after the MRI images.
+            </InfoButton>
+          )}
           {isReady && blockfaceStatus.state === "loading" && (
             <div style={noteStyle}>Loading (188 MB)... {blockfaceStatus.progress}%</div>
           )}
