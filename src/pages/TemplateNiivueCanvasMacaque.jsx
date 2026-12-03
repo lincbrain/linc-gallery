@@ -467,8 +467,8 @@ function TemplateViewer() {
               <span style={{ minWidth: "3em", textAlign: "right" }}>{Math.round(100 * blockfaceOpacity)}%</span>
             </div>
           )}
-          <div style={groupStyle}>Display options</div>
           {checkboxRow("template-outline", "Brain mask outline", isOutline, !isReady, (event) => setIsOutline(event.target.checked))}
+          <div style={groupStyle}>Display options</div>
           {checkboxRow("template-crosshair", "Crosshair", isCrosshair, !isReady, (event) => setIsCrosshair(event.target.checked))}
           <div>
             <hr />
