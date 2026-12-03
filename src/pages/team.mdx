@@ -43,7 +43,7 @@ export const members = [
   {name: 'Boris Keil'},
   {name: 'Peter D. Lee'},
   {name: 'Julia F. Lehman'},
-  {name: 'Carmen Luz Leiva Ureta'},
+  {name: 'Carmen Luz Leiva Ureta', initials: 'CL'},
   {name: 'Wenze Li'},
   {name: 'Jeff W. Lichtman'},
   {name: 'Chiara Maffei', photo: 'img/chiara.png'},
@@ -70,10 +70,18 @@ export const members = [
   {name: 'Xiangrui Zeng'},
 ];
 
+{/* First letters of the first and last names, unless a member sets their own. */}
+export const initialsOf = (member) => {
+  const words = member.name.split(' ');
+  return member.initials ?? words[0][0] + words[words.length - 1][0];
+};
+
 <div className="team-grid">
   {members.map((member) => (
     <div className="team-member" key={member.name}>
-      {showPhotos && member.photo && <img src={member.photo} alt={member.name} />}
+      <div className="team-avatar" aria-hidden="true">
+        {showPhotos && member.photo ? <img src={member.photo} alt="" /> : initialsOf(member)}
+      </div>
       <h3>{member.name}</h3>
     </div>
   ))}
