@@ -486,8 +486,9 @@ function TemplateViewer() {
       if (isOutline) layers.push(vols.mask);
       layers.forEach((volume) => (volume.opacity = 1));
 
-      // One colorbar for the soma and neurite fractions, which share a range
-      const fractions = ["neurite", "soma"].filter((key) => visible[key]);
+      // One colorbar for the soma and neurite fractions, which share a range.
+      // None while the blockface is shown, as it covers the fractions.
+      const fractions = showBlockface ? [] : ["neurite", "soma"].filter((key) => visible[key]);
       ["soma", "neurite"].forEach((key) => {
         vols[key].colorbarVisible = key === fractions[0];
       });
