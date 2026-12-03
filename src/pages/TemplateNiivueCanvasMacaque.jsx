@@ -230,11 +230,25 @@ function makeEmptyGrid(sourceHeader, name) {
 // The note is placed under the row, inside the sidebar, so it is never clipped.
 function InfoButton({ id, label, children }) {
   const [open, setOpen] = useState(false);
+  const wrapper = React.useRef(null);
+
+  // Touch screens have no hover, so a tap opens the note and a tap anywhere else closes it
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = (event) => {
+      if (!wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
   return (
     <span
+      ref={wrapper}
       style={{ alignSelf: "center", display: "inline-flex", marginLeft: "6px" }}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      // Hover only for a mouse: after a tap, browsers send a mouse leave that would close the note
+      onPointerEnter={(event) => event.pointerType === "mouse" && setOpen(true)}
+      onPointerLeave={(event) => event.pointerType === "mouse" && setOpen(false)}
     >
       <button
         type="button"
@@ -242,7 +256,7 @@ function InfoButton({ id, label, children }) {
         aria-describedby={id}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setOpen(true)}
         onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
         style={{
           display: "inline-flex",
@@ -431,6 +445,18 @@ function TemplateViewer() {
       smallScreen.removeEventListener("change", onScreenChange);
       cancelAnimationFrame(pendingFrame.current);
       renderCount.current++; // drop a redraw still waiting for the 0.15 mm grid
+      // NiiVue's window listeners would keep it, and the layers it shows, in memory
+      // after the page is left
+      const nv = niivue.current;
+      if (nv) {
+        nv.cleanup();
+        nv.volumes = [];
+        nv.back = null;
+        nv.overlays = [];
+        niivue.current = null;
+      }
+      volumes.current = {};
+      fineGrid.current = null;
     };
   }, []);
 
