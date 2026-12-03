@@ -418,14 +418,18 @@ function TemplateViewer() {
 
   const groupStyle = { fontSize: "0.8em", fontStyle: "italic", color: "#888", marginTop: "8px", marginBottom: "4px" };
   const noteStyle = { fontSize: "0.8em", color: "#888", marginLeft: "5px" };
-  const layerCheckbox = (key, label, disabled = !isReady) => (
-    <div>
-      <input type="checkbox" id={`template-${key}`} checked={visible[key]} disabled={disabled} onChange={toggle(key)} />
-      <label htmlFor={`template-${key}`} style={{ marginLeft: "5px" }}>
+  // A flex row keeps a wrapped label's second line aligned with its first,
+  // instead of falling back under the checkbox.
+  const checkboxRow = (id, label, checked, disabled, onChange) => (
+    <div style={{ display: "flex", alignItems: "baseline" }}>
+      <input type="checkbox" id={id} checked={checked} disabled={disabled} onChange={onChange} style={{ flexShrink: 0 }} />
+      <label htmlFor={id} style={{ marginLeft: "5px" }}>
         {label}
       </label>
     </div>
   );
+  const layerCheckbox = (key, label, disabled = !isReady) =>
+    checkboxRow(`template-${key}`, label, visible[key], disabled, toggle(key));
 
   const blockfaceReady = isReady && blockfaceStatus.state === "ready";
   const cellLeft = { padding: "6px", borderTop: "none", borderBottom: "none", borderLeft: "none", borderRight: "1px solid var(--ifm-color-emphasis-300)", background: "var(--ifm-background-color)" };
@@ -464,18 +468,8 @@ function TemplateViewer() {
             </div>
           )}
           <div style={groupStyle}>Display options</div>
-          <div>
-            <input type="checkbox" id="template-outline" checked={isOutline} disabled={!isReady} onChange={(event) => setIsOutline(event.target.checked)} />
-            <label htmlFor="template-outline" style={{ marginLeft: "5px" }}>
-              Brain mask outline
-            </label>
-          </div>
-          <div>
-            <input type="checkbox" id="template-crosshair" checked={isCrosshair} disabled={!isReady} onChange={(event) => setIsCrosshair(event.target.checked)} />
-            <label htmlFor="template-crosshair" style={{ marginLeft: "5px" }}>
-              Crosshair
-            </label>
-          </div>
+          {checkboxRow("template-outline", "Brain mask outline", isOutline, !isReady, (event) => setIsOutline(event.target.checked))}
+          {checkboxRow("template-crosshair", "Crosshair", isCrosshair, !isReady, (event) => setIsCrosshair(event.target.checked))}
           <div>
             <hr />
             <h4>Mouse controls</h4>
