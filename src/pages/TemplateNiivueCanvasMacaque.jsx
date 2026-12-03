@@ -230,7 +230,9 @@ function TemplateViewer() {
   const canvasRef = React.useRef(null);
   const niivue = React.useRef(null);
   const volumes = React.useRef({});
+  const fineGrid = React.useRef(null); // the 0.15 mm grid (a promise), only while the blockface is shown
   const pendingFrame = React.useRef(0);
+  const renderCount = React.useRef(0);
 
   const [isReady, setIsReady] = useState(false);
   const [visible, setVisible] = useState({
@@ -334,7 +336,6 @@ function TemplateViewer() {
           },
         });
         if (!alive) return;
-        const grid150 = await makeEmptyGrid(blockface.header, "grid_res-150um.nii");
         const name = FILES.blockface.name.replace(".gz", "");
         const volume = await NVImage.loadFromUrl({
           url: name,
@@ -343,7 +344,7 @@ function TemplateViewer() {
           colorbarVisible: false,
         });
         if (!alive) return;
-        volumes.current = { ...volumes.current, blockface: volume, grid150 };
+        volumes.current = { ...volumes.current, blockface: volume, blockfaceHeader: blockface.header };
         setBlockfaceStatus({ state: "ready", progress: 100 });
       } catch (error) {
         if (!alive) return;
@@ -370,19 +371,32 @@ function TemplateViewer() {
       controller.abort();
       smallScreen.removeEventListener("change", onScreenChange);
       cancelAnimationFrame(pendingFrame.current);
+      renderCount.current++; // drop a redraw still waiting for the 0.15 mm grid
     };
   }, []);
 
   // Draw the checked layers. Only these are passed to NiiVue, which redraws every
   // layer it holds on each change. While the blockface is shown, the layers are
   // drawn on its finer 0.15 mm grid; otherwise on the 0.25 mm grid of the MRI.
+  // The 0.15 mm grid takes 73 MB, so it is made when the blockface is turned on
+  // and released when it is turned off.
   React.useEffect(() => {
     const nv = niivue.current;
     if (!isReady || !nv) return;
     cancelAnimationFrame(pendingFrame.current);
-    pendingFrame.current = requestAnimationFrame(() => {
+    const render = ++renderCount.current;
+    pendingFrame.current = requestAnimationFrame(async () => {
       const vols = volumes.current;
       const showBlockface = visible.blockface && vols.blockface;
+      let grid = vols.grid250;
+      if (showBlockface) {
+        if (!fineGrid.current) fineGrid.current = makeEmptyGrid(vols.blockfaceHeader, "grid_res-150um.nii");
+        grid = await fineGrid.current;
+        if (render !== renderCount.current) return; // a newer change has taken over
+      } else {
+        fineGrid.current = null;
+      }
+
       const layers = LAYER_ORDER.filter((key) => visible[key] && vols[key]).map((key) => vols[key]);
       if (isOutline) layers.push(vols.mask);
       layers.forEach((volume) => (volume.opacity = 1));
@@ -395,7 +409,7 @@ function TemplateViewer() {
       });
 
       nv.opts.atlasOutline = isOutline ? 1 : 0;
-      nv.volumes = [showBlockface ? vols.grid150 : vols.grid250, ...layers];
+      nv.volumes = [grid, ...layers];
       nv.back = nv.volumes[0];
       nv.overlays = nv.volumes.slice(1);
       nv.updateGLVolume();
