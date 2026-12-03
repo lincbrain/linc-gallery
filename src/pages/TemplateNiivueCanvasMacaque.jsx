@@ -466,7 +466,6 @@ function TemplateViewer() {
             </div>
           )}
           {checkboxRow("template-outline", "Brain mask outline", isOutline, !isReady, (event) => setIsOutline(event.target.checked))}
-          <div style={groupStyle}>Display options</div>
           {checkboxRow("template-crosshair", "Crosshair", isCrosshair, !isReady, (event) => setIsCrosshair(event.target.checked))}
           <div>
             <hr />
