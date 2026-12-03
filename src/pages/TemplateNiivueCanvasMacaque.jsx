@@ -438,7 +438,7 @@ function TemplateViewer() {
           <h4>Layers</h4>
           <div style={{ ...groupStyle, marginTop: 0 }}>Channels</div>
           {layerCheckbox("t2w", "T2-weighted MRI")}
-          {layerCheckbox("b0", "b0 MRI (no diffusion weighting)")}
+          {layerCheckbox("b0", "Non-diffusion-weighted MRI (b0)")}
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
           {layerCheckbox("soma", "Intra-soma signal fraction")}
           {layerCheckbox("neurite", "Intra-neurite signal fraction")}
