@@ -437,8 +437,8 @@ function TemplateViewer() {
         <div className="global-controls">
           <h4>Layers</h4>
           <div style={{ ...groupStyle, marginTop: 0 }}>Channels</div>
-          {layerCheckbox("t2w", "T2-weighted")}
-          {layerCheckbox("b0", "b0 (no diffusion weighting)")}
+          {layerCheckbox("t2w", "T2-weighted MRI")}
+          {layerCheckbox("b0", "b0 MRI (no diffusion weighting)")}
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
           {layerCheckbox("soma", "Intra-soma signal fraction")}
           {layerCheckbox("neurite", "Intra-neurite signal fraction")}
