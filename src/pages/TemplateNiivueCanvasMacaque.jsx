@@ -414,7 +414,6 @@ function TemplateViewer() {
     setVisible((current) => ({ ...current, [key]: checked }));
   };
 
-  const groupStyle = { fontSize: "0.8em", fontStyle: "italic", color: "#888", marginTop: "8px", marginBottom: "4px" };
   const noteStyle = { fontSize: "0.8em", color: "#888", marginLeft: "5px" };
   // A flex row keeps a wrapped label's second line aligned with its first,
   // instead of falling back under the checkbox.
@@ -438,7 +437,6 @@ function TemplateViewer() {
       <aside className="sidebar-container">
         <div className="global-controls">
           <h4>Layers</h4>
-          <div style={{ ...groupStyle, marginTop: 0 }}>Images</div>
           {layerCheckbox("t2w", "T2-weighted MRI")}
           {layerCheckbox("b0", "Non-diffusion-weighted MRI (b0)")}
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
