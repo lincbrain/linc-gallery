@@ -2,35 +2,34 @@ import React, { useState } from "react";
 import { Niivue, NVImage, DRAG_MODE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 
-const DANDI_BLOBS = "https://dandiarchive.s3.amazonaws.com/blobs/";
 const FILES = {
   t2w: {
     name: "template_res-250um_desc-MSME_T2w.nii.gz",
-    url: DANDI_BLOBS + "3ce/8d9/3ce8d9e7-fdbe-422b-a4d4-d3bf94fac0b9",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/3ce/8d9/3ce8d9e7-fdbe-422b-a4d4-d3bf94fac0b9",
   },
   b0: {
     name: "template_res-250um_desc-mean_b0.nii.gz",
-    url: DANDI_BLOBS + "76c/4ec/76c4ec40-0fe5-4d61-8fb8-21f91939fd6d",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/76c/4ec/76c4ec40-0fe5-4d61-8fb8-21f91939fd6d",
   },
   dec: {
     name: "template_res-250um_desc-DTI_DEC.nii.gz",
-    url: DANDI_BLOBS + "f17/b21/f17b2124-9fb9-4ea4-9e20-63627b887a76",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/f17/b21/f17b2124-9fb9-4ea4-9e20-63627b887a76",
   },
   soma: {
     name: "template_res-250um_desc-SANDI_frac1.nii.gz",
-    url: DANDI_BLOBS + "b6f/5a8/b6f5a83f-fc7e-483b-b6be-b46eb32a5588",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/b6f/5a8/b6f5a83f-fc7e-483b-b6be-b46eb32a5588",
   },
   neurite: {
     name: "template_res-250um_desc-SANDI_frac2.nii.gz",
-    url: DANDI_BLOBS + "8e7/c6c/8e7c6c7d-24cc-4c6d-8528-a9994d612456",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/8e7/c6c/8e7c6c7d-24cc-4c6d-8528-a9994d612456",
   },
   mask: {
     name: "template_res-250um_desc-brain_mask.nii.gz",
-    url: DANDI_BLOBS + "f01/cd0/f01cd0c7-72bd-47a4-b4fb-74ba8ca3d1ef",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/f01/cd0/f01cd0c7-72bd-47a4-b4fb-74ba8ca3d1ef",
   },
   blockface: {
     name: "template_res-150um_desc-blockfacergb_photo.nii.gz",
-    url: DANDI_BLOBS + "d5e/b3a/d5eb3a95-557f-413b-9480-4e5b861d30f5",
+    url: "https://dandiarchive.s3.amazonaws.com/blobs/d5e/b3a/d5eb3a95-557f-413b-9480-4e5b861d30f5",
   },
 };
 
