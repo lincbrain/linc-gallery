@@ -243,7 +243,6 @@ function TemplateViewer() {
     neurite: false,
     blockface: false,
   });
-  const [blockfaceOpacity, setBlockfaceOpacity] = useState(1);
   const [blockfaceStatus, setBlockfaceStatus] = useState({ state: "waiting", progress: 0 });
   const [isOutline, setIsOutline] = useState(false);
   const [isCrosshair, setIsCrosshair] = useState(false);
@@ -400,7 +399,6 @@ function TemplateViewer() {
       const layers = LAYER_ORDER.filter((key) => visible[key] && vols[key]).map((key) => vols[key]);
       if (isOutline) layers.push(vols.mask);
       layers.forEach((volume) => (volume.opacity = 1));
-      if (showBlockface) vols.blockface.opacity = blockfaceOpacity;
 
       // One colorbar for the soma and neurite fractions, which share a range
       const fractions = ["neurite", "soma"].filter((key) => visible[key]);
@@ -414,7 +412,7 @@ function TemplateViewer() {
       nv.overlays = nv.volumes.slice(1);
       nv.updateGLVolume();
     });
-  }, [isReady, visible, blockfaceOpacity, isOutline]);
+  }, [isReady, visible, isOutline]);
 
   React.useEffect(() => {
     const nv = niivue.current;
@@ -461,22 +459,6 @@ function TemplateViewer() {
             <div style={noteStyle}>Loading (188 MB)... {blockfaceStatus.progress}%</div>
           )}
           {blockfaceStatus.state === "error" && <div style={noteStyle}>Could not be loaded</div>}
-          {blockfaceReady && visible.blockface && (
-            <div style={{ display: "flex", alignItems: "center", marginLeft: "22px", fontSize: "0.9em" }}>
-              <label htmlFor="template-blockface-opacity">Opacity</label>
-              <input
-                type="range"
-                id="template-blockface-opacity"
-                min="0"
-                max="100"
-                step="5"
-                value={Math.round(100 * blockfaceOpacity)}
-                onChange={(event) => setBlockfaceOpacity(Number(event.target.value) / 100)}
-                style={{ flex: 1, margin: "0 8px" }}
-              />
-              <span style={{ minWidth: "3em", textAlign: "right" }}>{Math.round(100 * blockfaceOpacity)}%</span>
-            </div>
-          )}
           {checkboxRow("template-outline", "Brain mask outline", isOutline, !isReady, (event) => setIsOutline(event.target.checked))}
           {checkboxRow("template-crosshair", "Crosshair", isCrosshair, !isReady, (event) => setIsCrosshair(event.target.checked))}
           <div>
