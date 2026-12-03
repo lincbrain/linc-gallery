@@ -436,15 +436,12 @@ function TemplateViewer() {
       <aside className="sidebar-container">
         <div className="global-controls">
           <h4>Layers</h4>
-          <div style={{ ...groupStyle, marginTop: 0 }}>MRI</div>
+          <div style={{ ...groupStyle, marginTop: 0 }}>Channels</div>
           {layerCheckbox("t2w", "T2-weighted")}
           {layerCheckbox("b0", "b0 (no diffusion weighting)")}
-          <div style={groupStyle}>Axonal architecture</div>
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
-          <div style={groupStyle}>Tissue microstructure</div>
           {layerCheckbox("soma", "Intra-soma signal fraction")}
           {layerCheckbox("neurite", "Intra-neurite signal fraction")}
-          <div style={groupStyle}>Microscopy</div>
           {layerCheckbox("blockface", "Blockface photograph", !blockfaceReady)}
           {isReady && blockfaceStatus.state === "loading" && (
             <div style={noteStyle}>Loading (188 MB)... {blockfaceStatus.progress}%</div>
