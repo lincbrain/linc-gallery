@@ -7,9 +7,6 @@ hide_table_of_contents: true
 
 Authors of the manuscripts featured in the LINC Gallery.
 
-{/* Photos are hidden for now. Set showPhotos to true to show them again. */}
-export const showPhotos = false;
-
 {/* Sorted by last name. */}
 export const members = [
   {name: 'Cole Analoro'},
@@ -70,7 +67,7 @@ export const members = [
   {name: 'Xiangrui Zeng'},
 ];
 
-{/* First letters of the first and last names, unless a member sets their own. */}
+{/* Shown when a member has no photo: first letters of the first and last names, unless a member sets their own. */}
 export const initialsOf = (member) => {
   const words = member.name.split(' ');
   return member.initials ?? words[0][0] + words[words.length - 1][0];
@@ -80,7 +77,7 @@ export const initialsOf = (member) => {
   {members.map((member) => (
     <div className="team-member" key={member.name}>
       <div className="team-avatar" aria-hidden="true">
-        {showPhotos && member.photo ? <img src={member.photo} alt="" /> : initialsOf(member)}
+        {member.photo ? <img src={member.photo} alt="" loading="lazy" /> : initialsOf(member)}
       </div>
       <h3>{member.name}</h3>
     </div>
