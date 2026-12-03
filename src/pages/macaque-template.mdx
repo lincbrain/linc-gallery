@@ -5,6 +5,9 @@ hide_table_of_contents: true
 
 # Multimodal Macaque Brain Template
 
+import { NiivueBrowserWrapper } from './NiivueBrowserWrapper';
+import { TemplateNiivueCanvasMacaque } from './TemplateNiivueCanvasMacaque';
+
 <div className="resource-cards">
   <div className="resource-card">
     <h3>📝 Reference</h3>
@@ -12,7 +15,7 @@ hide_table_of_contents: true
   </div>
   <div className="resource-card">
     <h3>📊 Data</h3>
-    <p>DANDI Archive [001372](https://dandiarchive.org/dandiset/001372)</p>
+    <p>DANDI Archive [001372](https://dandiarchive.org/dandiset/001372/draft)</p>
   </div>
   <div className="resource-card">
     <h3>💻 Source Code</h3>
@@ -28,5 +31,11 @@ hide_table_of_contents: true
 
 <div className="viewer-card">
   <h3>🔍 Explore the data</h3>
-  <p>Coming soon</p>
+  <p className="viewer-card-note">All images are aligned in the frame of NMT v2: the MRI at 0.25 mm, shown inside the brain mask, and the blockface at 0.15 mm.</p>
+  <p className="viewer-card-mobile-message">Switch to a larger screen to view and interact with the visualization.</p>
+  <div className="viewer-card-content">
+    <NiivueBrowserWrapper>
+      <TemplateNiivueCanvasMacaque/>
+    </NiivueBrowserWrapper>
+  </div>
 </div>
