@@ -259,7 +259,7 @@ function TemplateViewer() {
           isRuler: false,
           crosshairWidth: 0,
           multiplanarPadPixels: 50,
-          loadingText: "Please do not refresh. Loading (~1 minute)...",
+          loadingText: "Loading...",
         });
         niivue.current = nv;
         await nv.attachToCanvas(canvasRef.current);
