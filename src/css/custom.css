@@ -266,7 +266,7 @@ input[type="radio"] {
   object-fit: cover;
 }
 
-.team-member h3 {
+.team-member h2 {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
