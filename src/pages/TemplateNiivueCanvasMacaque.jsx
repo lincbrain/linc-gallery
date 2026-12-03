@@ -442,7 +442,7 @@ function TemplateViewer() {
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
           {layerCheckbox("soma", "Intra-soma signal fraction")}
           {layerCheckbox("neurite", "Intra-neurite signal fraction")}
-          {layerCheckbox("blockface", "Blockface photograph", !blockfaceReady)}
+          {layerCheckbox("blockface", "Blockface photo", !blockfaceReady)}
           {isReady && blockfaceStatus.state === "loading" && (
             <div style={noteStyle}>Loading (188 MB)... {blockfaceStatus.progress}%</div>
           )}
