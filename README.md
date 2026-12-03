@@ -6,7 +6,7 @@ The site is live at [gallery.lincbrain.org](https://gallery.lincbrain.org).
 
 ## Developer guide
 
-The site is built with [Docusaurus](https://docusaurus.io/) and uses [NiiVue](https://github.com/niivue/niivue) for the in-browser viewers.
+The site is built with [Docusaurus](https://docusaurus.io/) and uses [NiiVue](https://niivue.com/) for the in-browser viewers.
 
 ### Running locally
 
