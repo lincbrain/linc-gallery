@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Niivue, NVImage, DRAG_MODE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 
-// Template files on DANDI (dandiset 001372, derivatives/template/), all in the frame of NMT v2
 const DANDI_BLOBS = "https://dandiarchive.s3.amazonaws.com/blobs/";
 const FILES = {
   t2w: {
