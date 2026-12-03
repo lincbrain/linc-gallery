@@ -440,7 +440,7 @@ function TemplateViewer() {
       <aside className="sidebar-container">
         <div className="global-controls">
           <h4>Layers</h4>
-          <div style={{ ...groupStyle, marginTop: 0 }}>Channels</div>
+          <div style={{ ...groupStyle, marginTop: 0 }}>Images</div>
           {layerCheckbox("t2w", "T2-weighted MRI")}
           {layerCheckbox("b0", "Non-diffusion-weighted MRI (b0)")}
           {layerCheckbox("dec", "Direction-encoded color (DEC) map")}
