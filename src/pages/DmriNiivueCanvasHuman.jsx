@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Niivue, DRAG_MODE } from "@niivue/niivue";
+import { NiiVue, DRAG_MODE, MULTIPLANAR_TYPE, OVERLAY_ALPHA_BLEND, OVERLAY_COLOR_BLEND, SLICE_TYPE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 
 export const DmriNiivueCanvasHuman = () => (
@@ -8,18 +8,33 @@ export const DmriNiivueCanvasHuman = () => (
 
   const niivue_slice = React.useRef(null);
 
+  const [isReady, setIsReady] = useState(false);
+
   React.useEffect(() => {
+    let alive = true;
+    let attached;
     async function loadImages() {
         if (niivue_slice.current) return;
 
-        niivue_slice.current = new Niivue({logLevel: 'debug',
-                                    backColor: [0, 0, 0, 1],
-                                    isColorbar: true,
-                                    isRuler: false,
+        niivue_slice.current = new NiiVue({
+                                    backgroundColor: [0, 0, 0, 1],
+                                    isColorbarVisible: true,
                                     crosshairWidth: 0,
-                                    multiplanarPadPixels: 50,
+                                    tileMargin: 50,
+                                    sliceType: SLICE_TYPE.MULTIPLANAR,
+                                    multiplanarType: MULTIPLANAR_TYPE.ROW,
+                                    secondaryDragMode: DRAG_MODE.slicer3D,
+                                    isRadiological: true,
+                                    isSagittalNoseLeft: false,
+                                    volumeIsNearestInterpolation: true,
+                                    // Draw later layers over earlier ones
+                                    volumeOverlayAlphaBlend: OVERLAY_ALPHA_BLEND.UNION,
+                                    volumeOverlayColorBlend: OVERLAY_COLOR_BLEND.OVER,
+                                    placeholderText: 'Please do not refresh. Loading (~1 minute)...',
                                 });
-        niivue_slice.current.attachToCanvas(document.getElementById('niivue-canvas-slice-human'))
+        attached = niivue_slice.current.attachToCanvas(document.getElementById('niivue-canvas-slice-human'));
+        await attached;
+        if (!alive) return;
 
         const imageList = [
             {
@@ -36,8 +51,8 @@ export const DmriNiivueCanvasHuman = () => (
               name: "sub-Ha1_sample-RightHemi_acq-HighRes+MultiShell_desc-CSD+dec+scalar.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/951/6ef/9516efb5-b8aa-4fe5-971b-809d4b52e003",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 0.8,
+              calMin: 0,
+              calMax: 0.8,
             },
             {
               name: "sub-Ha1_sample-RightHemi_acq-HighRes+MultiShell_desc-CSD+tdi+univec.nii.gz",
@@ -48,56 +63,50 @@ export const DmriNiivueCanvasHuman = () => (
               name: "sub-Ha1_sample-RightHemi_acq-HighRes+MultiShell_desc-CSD+tdi+scalar.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/1d7/463/1d746354-d49d-48b6-bef1-d62219d77774",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 350,
+              calMin: 0,
+              calMax: 350,
             },
             {
               name: "sub-Ha1_sample-hemi_acq-highres_desc-SANDIdot+fsoma.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/92e/3aa/92e3aa4b-3bc0-4e09-b603-76e6dcfc40dc",
+              colormap: "turbo",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 0.8,
+              calMin: 0,
+              calMax: 0.8,
             },
             {
               name: "sub-Ha1_sample-hemi_acq-highres_desc-SANDIdot+fneurite.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/53a/a73/53aa7317-3de3-4f9f-97a0-0cf7d9969122",
+              colormap: "turbo",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 0.8,
+              calMin: 0,
+              calMax: 0.8,
             },
         ];
 
-        // Initialize viewer
-        await niivue_slice.current.setSliceType(niivue_slice.current.sliceTypeMultiplanar);
-        niivue_slice.current.setMultiplanarLayout(3);
-        niivue_slice.current.opts.dragMode = DRAG_MODE.slicer3D;
-        niivue_slice.current.opts.isRadiologicalConvention = true;
-        niivue_slice.current.opts.loadingText = 'Please do not refresh. Loading (~1 minute)...'
-
         // Load data
-        await niivue_slice.current.loadVolumes(imageList);
-        await niivue_slice.current.volumes[1].loadImgV1();
-        await niivue_slice.current.volumes[3].loadImgV1();
-        niivue_slice.current.setInterpolation(true); // V1 lines require nearest neighbor interpolation
-        niivue_slice.current.setModulationImage(niivue_slice.current.volumes[1].id, niivue_slice.current.volumes[2].id)
-        niivue_slice.current.setModulationImage(niivue_slice.current.volumes[3].id, niivue_slice.current.volumes[4].id)
+        await niivue_slice.current.loadVolumes(imageList.map((image) => ({ ...image, isColorbarVisible: false })));
+        if (!alive) return;
+        await niivue_slice.current.loadImgV1(1);
+        await niivue_slice.current.loadImgV1(3);
+        await niivue_slice.current.setModulationImage(niivue_slice.current.volumes[1].id, niivue_slice.current.volumes[2].id)
+        await niivue_slice.current.setModulationImage(niivue_slice.current.volumes[3].id, niivue_slice.current.volumes[4].id)
 
-        niivue_slice.current.setColormap(niivue_slice.current.volumes[5].id, "turbo");
-        niivue_slice.current.setColormap(niivue_slice.current.volumes[6].id, "turbo");
-        for (let i = 0; i < niivue_slice.current.volumes.length; i++) {
-            niivue_slice.current.volumes[i].colorbarVisible = false;
-        }
-
-        niivue_slice.current.scene.crosshairPos = [0.4, 0.5, 0.5];
-
-        niivue_slice.current.updateGLVolume();
+        niivue_slice.current.crosshairPos = [0.4, 0.5, 0.5];
+        setIsReady(true);
     }
+
+    // destroy() during the attachment would leave its listeners behind
+    const cleanup = () => {
+      alive = false;
+      attached?.catch(() => {}).then(() => niivue_slice.current.destroy());
+    };
 
     // Load only when the tab is first shown, not at page load
     const tabPanel = document.getElementById('niivue-canvas-slice-human')?.closest('[role="tabpanel"]');
     if (!tabPanel || !tabPanel.hasAttribute('hidden')) {
       loadImages();
-      return;
+      return cleanup;
     }
 
     // Load once the tab becomes visible
@@ -108,7 +117,10 @@ export const DmriNiivueCanvasHuman = () => (
       }
     });
     observer.observe(tabPanel, { attributes: true, attributeFilter: ['hidden'] });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cleanup();
+    };
   }, []);
 
   // Handlers for displaying each layer with checkboxes
@@ -121,44 +133,33 @@ export const DmriNiivueCanvasHuman = () => (
 
   const handleMRIChange = (event) => {
       const mriState = event.target.checked;
-      niivue_slice.current.volumes[0].opacity = mriState ? 1 : 0;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(0, { opacity: mriState ? 1 : 0 });
       setIsMRI(mriState);
     };
   const handleFODFChange = (event) => {
       const fodfState = event.target.checked;
-      niivue_slice.current.volumes[1].opacity = fodfState ? 1 : 0;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(1, { opacity: fodfState ? 1 : 0 });
       setIsFODF(fodfState);
     };
   const handleDensityChange = (event) => {
       const densityState = event.target.checked;
-      niivue_slice.current.volumes[3].opacity = densityState ? 1 : 0;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(3, { opacity: densityState ? 1 : 0 });
       setIsDensity(densityState);
     };
   const handleSomaChange = (event) => {
       const somaState = event.target.checked;
-      niivue_slice.current.volumes[5].opacity = somaState ? 1 : 0;
-      const neuriteVisible = niivue_slice.current.volumes[6].opacity > 0;
-      niivue_slice.current.volumes[5].colorbarVisible = somaState;
-      niivue_slice.current.volumes[6].colorbarVisible = !somaState && neuriteVisible;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(5, { opacity: somaState ? 1 : 0, isColorbarVisible: somaState });
+      niivue_slice.current.setVolume(6, { isColorbarVisible: !somaState && isNeurite });
       setIsSoma(somaState);
     };
   const handleNeuriteChange = (event) => {
       const neuriteState = event.target.checked;
-      niivue_slice.current.volumes[6].opacity = neuriteState ? 1 : 0;
-      const somaVisible = niivue_slice.current.volumes[5].opacity > 0;
-      niivue_slice.current.volumes[5].colorbarVisible = somaVisible;
-      niivue_slice.current.volumes[6].colorbarVisible = !somaVisible && neuriteState;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(6, { opacity: neuriteState ? 1 : 0, isColorbarVisible: !isSoma && neuriteState });
       setIsNeurite(neuriteState);
     };
   const handleCrosshairChange = (event) => {
       const crosshairState = event.target.checked;
-      niivue_slice.current.opts.crosshairWidth = crosshairState ? 1 : 0;
-      niivue_slice.current.drawScene();
+      niivue_slice.current.crosshairWidth = crosshairState ? 1 : 0;
       setIsCrosshair(crosshairState);
     };
 
@@ -176,6 +177,7 @@ export const DmriNiivueCanvasHuman = () => (
                 id="showMRI"
                 checked={isMRI}
                 onChange={handleMRIChange}
+                disabled={!isReady}
               />
               <label htmlFor="showMRI" style={{ marginLeft: "5px" }}>
                 Isotropic component (l0)
@@ -187,6 +189,7 @@ export const DmriNiivueCanvasHuman = () => (
                 id="showFODF"
                 checked={isFODF}
                 onChange={handleFODFChange}
+                disabled={!isReady}
               />
               <label htmlFor="showFODF" style={{ marginLeft: "5px" }}>
                 Direction-encoded color (DEC) map
@@ -198,6 +201,7 @@ export const DmriNiivueCanvasHuman = () => (
                 id="showDensity"
                 checked={isDensity}
                 onChange={handleDensityChange}
+                disabled={!isReady}
               />
               <label htmlFor="showDensity" style={{ marginLeft: "5px" }}>
                 Tract density
@@ -212,6 +216,7 @@ export const DmriNiivueCanvasHuman = () => (
                 id="showSoma"
                 checked={isSoma}
                 onChange={handleSomaChange}
+                disabled={!isReady}
               />
               <label htmlFor="showSoma" style={{ marginLeft: "5px" }}>
                 Intra-soma signal fraction
@@ -223,6 +228,7 @@ export const DmriNiivueCanvasHuman = () => (
                 id="showNeurite"
                 checked={isNeurite}
                 onChange={handleNeuriteChange}
+                disabled={!isReady}
               />
               <label htmlFor="showNeurite" style={{ marginLeft: "5px" }}>
                 Intra-neurite signal fraction

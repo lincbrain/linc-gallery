@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Niivue, DRAG_MODE, cmapper } from "@niivue/niivue";
+import { NiiVue, DRAG_MODE, SLICE_TYPE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 import { useColorMode } from "@docusaurus/theme-common";
 
@@ -291,6 +291,38 @@ const nucleiLabelList = {
   ],
 };
 
+// NiiVue 1.0 draws every streamline segment as a tube. The tracts step 0.2 mm in
+// 0.4 mm voxels (25 million points), so keep every 4th point (within 0.23 mm of
+// the original path) to fit them in GPU memory.
+const POINT_STRIDE = 4;
+const TRK_HEADER_BYTES = 1000;
+
+// A copy of a TRK file with fewer points per streamline, and no scalars or properties
+function thinTrk(buffer) {
+  const header = new Uint8Array(buffer.slice(0, TRK_HEADER_BYTES));
+  const view = new DataView(header.buffer);
+  const wordsPerPoint = 3 + view.getInt16(36, true); // n_scalars
+  const nProperties = view.getInt16(238, true);
+  view.setInt16(36, 0, true);
+  view.setInt16(238, 0, true);
+  const ints = new Int32Array(buffer, TRK_HEADER_BYTES);
+  const out = new Int32Array(ints.length);
+  let o = 0;
+  for (let i = 0; i < ints.length; ) {
+    const nPoints = ints[i++];
+    const nKept = Math.ceil((nPoints - 1) / POINT_STRIDE) + 1;
+    out[o++] = nKept;
+    for (let k = 0; k < nKept; k++) {
+      const p = i + wordsPerPoint * Math.min(k * POINT_STRIDE, nPoints - 1);
+      out[o++] = ints[p];
+      out[o++] = ints[p + 1];
+      out[o++] = ints[p + 2];
+    }
+    i += wordsPerPoint * nPoints + nProperties;
+  }
+  return [header, out.subarray(0, o)];
+}
+
 export const PathwaysNiivueCanvas = () => (
     <BrowserOnly fallback={<div>Loading...</div>}>
   {() => {
@@ -302,20 +334,34 @@ export const PathwaysNiivueCanvas = () => (
   const backColor = isDark ? [0, 0, 0, 1] : [1, 1, 1, 1];
   const imageColormap = isDark ? 'gray' : 'whiteBackgroundGray';
 
-  React.useEffect(() => {
-    async function loadImages() {
-    niivue_slice.current = new Niivue({logLevel: 'debug',
-                                  backColor: backColor,
-                                  crosshairWidth: 1,
-                                  isColorbar: false});
-    niivue_render.current = new Niivue({logLevel: 'debug',
-                                  backColor: backColor,
-                                  show3Dcrosshair: false,
-                                  isColorbar: false,
-                                  isOrientCube: true});
+  const [isReady, setIsReady] = useState(false);
 
-    niivue_slice.current.attachToCanvas(document.getElementById('niivue-canvas-slice'))
-    niivue_render.current.attachToCanvas(document.getElementById('niivue-canvas-render'))
+  React.useEffect(() => {
+    let alive = true;
+    let attached;
+    const controller = new AbortController();
+    async function loadImages() {
+    niivue_slice.current = new NiiVue({backgroundColor: backColor,
+                                  crosshairWidth: 1,
+                                  isLegendVisible: false,
+                                  sliceType: SLICE_TYPE.CORONAL,
+                                  secondaryDragMode: DRAG_MODE.slicer3D,
+                                  isRadiological: true,
+                                  volumeIsNearestInterpolation: true,
+                                  meshThicknessOn2D: 1,
+                                  placeholderText: 'Please do not refresh.'});
+    niivue_render.current = new NiiVue({backgroundColor: backColor,
+                                  is3DCrosshairVisible: false,
+                                  isOrientCubeVisible: true,
+                                  sliceType: SLICE_TYPE.RENDER,
+                                  placeholderText: 'Loading (1-2 minutes)...'});
+
+    attached = Promise.all([
+      niivue_slice.current.attachToCanvas(document.getElementById('niivue-canvas-slice')),
+      niivue_render.current.attachToCanvas(document.getElementById('niivue-canvas-render')),
+    ]);
+    await attached;
+    if (!alive) return;
 
     const whiteBackgroundGray = {
       R: [255, 0, 255],
@@ -325,6 +371,7 @@ export const PathwaysNiivueCanvas = () => (
       I: [0, 1, 255]
     };
     niivue_slice.current.addColormap('whiteBackgroundGray', whiteBackgroundGray);
+    niivue_slice.current.addColormap('pathwayNuclei', nucleiLabelList);
 
 
     const imageList = [
@@ -338,49 +385,53 @@ export const PathwaysNiivueCanvas = () => (
           {
             url:"https://dandiarchive.s3.amazonaws.com/blobs/0a3/8c1/0a38c1b3-2f80-41a3-9514-ee09e0834247",
             name: "sub-Ha1_sample-righthemi_atlas-BGPathwaysMaffei2026_space-orig_label-SubcorcticalNuclei_dseg.nii.gz",
-            opacity: 1,
+            colormap: 'pathwayNuclei',
           },
       ];
 
-    // Initialize viewer
-    await niivue_slice.current.setSliceType(niivue_slice.current.sliceTypeCoronal);
-    niivue_slice.current.opts.dragMode = DRAG_MODE.slicer3D;
-    niivue_slice.current.opts.isRadiologicalConvention = true;
-    niivue_slice.current.opts.loadingText = 'Please do not refresh.'
-    niivue_render.current.opts.loadingText = 'Loading (1-2 minutes)...'
-
-    // Download each tract once and give the same bytes to both viewers
+    // Download each tract once
     const downloads = new Map();
     for (const track of trackList) {
       if (!downloads.has(track.url)) {
-        downloads.set(track.url, fetch(track.url).then((response) => {
+        downloads.set(track.url, fetch(track.url, { signal: controller.signal }).then((response) => {
           if (!response.ok) throw new Error(`Failed to load ${track.url}: ${response.statusText}`);
           return response.arrayBuffer();
-        }));
+        }).then(thinTrk));
       }
     }
     const tracks = await Promise.all(
-      trackList.map(async (track) => ({ ...track, buffer: await downloads.get(track.url) }))
+      trackList.map(async ({ url, name, rgba255 }) => ({
+        url: new File(await downloads.get(url), name),
+        ambient: 1, // unlit, in the exact colors of the tract list
+        specular: 0,
+        tractOptions: { colorBy: 'fixed', fixedColor: rgba255, fiberRadius: 0.1, fiberSides: 3 },
+      }))
     );
+
+    if (!alive) return;
 
     // Load data
     await niivue_render.current.loadMeshes(tracks);
-    niivue_render.current.meshes.forEach((mesh, i) => {
-      originalIndexCounts.current[i] = mesh.indexCount;
-      niivue_render.current.setMeshProperty(mesh.id, 'fiberColor', 'Fixed');
-    });
+    if (!alive) return;
+    // The viewers share the tube geometry and each upload it to their own GPU context
+    await Promise.all(niivue_render.current.meshes.map((mesh) => niivue_slice.current.addMesh(mesh)));
 
-    await niivue_slice.current.loadMeshes(tracks);
-    niivue_slice.current.meshes.forEach((mesh) => {
-      niivue_slice.current.setMeshProperty(mesh.id, 'fiberColor', 'Fixed');
-    });
-    await niivue_slice.current.setMeshThicknessOn2D(1);
-
+    if (!alive) return;
     await niivue_slice.current.loadVolumes([...imageList, ...nucleiList]);
-    niivue_slice.current.volumes[1].colormapLabel = cmapper.makeLabelLut(nucleiLabelList);
-    niivue_slice.current.setInterpolation(true);
+    if (alive) setIsReady(true);
     }
-    loadImages();
+    loadImages().catch((error) => {
+      if (alive) throw error;
+    });
+    // destroy() during the attachment would leave its listeners behind
+    return () => {
+      alive = false;
+      controller.abort();
+      attached.catch(() => {}).then(() => {
+        niivue_slice.current.destroy();
+        niivue_render.current.destroy();
+      });
+    };
   }, []);
 
   // React to light/dark toggles to update the background of both canvases and
@@ -388,22 +439,19 @@ export const PathwaysNiivueCanvas = () => (
   React.useEffect(() => {
     [niivue_slice.current, niivue_render.current].forEach((nv) => {
       if (!nv) return;
-      nv.opts.backColor = backColor;
-      nv.drawScene();
+      nv.backgroundColor = backColor;
     });
     if (niivue_slice.current?.volumes?.length) {
-      niivue_slice.current.volumes[0].colormap = imageColormap;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(0, { colormap: imageColormap });
     }
-  }, [colorMode]);
+  }, [colorMode, isReady]);
 
   // Handlers for showing MRI, crosshair, and each tract
   const [isMRI, setIsMRI] = useState(true);
 
   const handleMRIChange = (event) => {
       const mriState = event.target.checked;
-      niivue_slice.current.volumes[0].opacity = mriState ? 1 : 0;
-      niivue_slice.current.updateGLVolume();
+      niivue_slice.current.setVolume(0, { opacity: mriState ? 1 : 0 });
       setIsMRI(mriState);
     };
 
@@ -411,8 +459,7 @@ export const PathwaysNiivueCanvas = () => (
 
   const handleCrosshairChange = (event) => {
       const crosshairState = event.target.checked;
-      niivue_slice.current.opts.crosshairWidth = crosshairState ? 1 : 0;
-      niivue_slice.current.drawScene();
+      niivue_slice.current.crosshairWidth = crosshairState ? 1 : 0;
       setIsCrosshair(crosshairState);
     };
 
@@ -434,10 +481,10 @@ export const PathwaysNiivueCanvas = () => (
 
     const numSlices = nv.volumes[0].dims[2];
     // Advance the crosshair fraction by the elapsed time, looping at the volume edge
-    let y = nv.scene.crosshairPos[1] - (SLICES_PER_SECOND / numSlices) * elapsed;
+    const [x, y0, z] = nv.crosshairPos;
+    let y = y0 - (SLICES_PER_SECOND / numSlices) * elapsed;
     y -= Math.floor(y); // wrap into [0, 1) to loop continuously
-    nv.scene.crosshairPos[1] = y;
-    nv.drawScene();
+    nv.crosshairPos = [x, y, z];
 
     playRafRef.current = requestAnimationFrame(animateCoronalSlice);
   };
@@ -463,8 +510,7 @@ export const PathwaysNiivueCanvas = () => (
 
   const handleOrientCubeChange = (event) => {
       const orientCubeState = event.target.checked;
-      niivue_render.current.opts.isOrientCube = orientCubeState;
-      niivue_render.current.drawScene();
+      niivue_render.current.isOrientCubeVisible = orientCubeState;
       setIsOrientCube(orientCubeState);
     };
 
@@ -476,8 +522,7 @@ export const PathwaysNiivueCanvas = () => (
     const nv = niivue_render.current;
     if (!nv) return;
     // Increment the azimuth to spin the camera around the volume, wrapping at 360
-    const azimuth = (nv.scene.renderAzimuth + 2) % 360;
-    nv.setRenderAzimuthElevation(azimuth, nv.scene.renderElevation);
+    nv.azimuth = (nv.azimuth + 2) % 360;
   };
 
   const handleRotateToggle = () => {
@@ -500,33 +545,20 @@ export const PathwaysNiivueCanvas = () => (
     trackList.map(() => true)
   );
 
-  const originalIndexCounts = React.useRef({});
+  // The viewers share the meshes, so set each one once and redraw both
+  const showTract = (index, visible) => niivue_render.current.setMesh(index, { visible });
 
   const handleTractChange = (index, event) => {
     const tractState = event.target.checked;
-    const mesh = niivue_render.current.meshes[index];
-    mesh.indexCount = tractState ? originalIndexCounts.current[index] : 0;
-    niivue_render.current.updateGLVolume();
-
-    const slice = niivue_slice.current.meshes[index];
-    slice.indexCount = tractState ? originalIndexCounts.current[index] : 0;
-    niivue_slice.current.updateGLVolume();
-
+    showTract(index, tractState);
+    niivue_slice.current.drawScene();
     setTractVisibility(prev => prev.map((v, i) => i === index ? tractState : v));
   };
 
   const handleShowAllTracts = (event) => {
     const tractState = event.target.checked;
-    niivue_render.current.meshes.forEach((mesh, i) => {
-      mesh.indexCount = tractState ? originalIndexCounts.current[i] : 0;
-    });
-    niivue_render.current.updateGLVolume();
-
-    niivue_slice.current.meshes.forEach((mesh, i) => {
-      mesh.indexCount = tractState ? originalIndexCounts.current[i] : 0;
-    });
-    niivue_slice.current.updateGLVolume();
-
+    trackList.forEach((_, i) => showTract(i, tractState));
+    niivue_slice.current.drawScene();
     setTractVisibility(trackList.map(() => tractState));
   };
 
@@ -534,24 +566,16 @@ export const PathwaysNiivueCanvas = () => (
     nucleiLabelList.labels.map(() => true)
   );
 
-  const applyNucleiLut = (indices, visible) => {
-    indices.forEach(i => { nucleiLabelList.A[i] = visible ? 255 : 0; });
-    niivue_slice.current.volumes[1].colormapLabel = cmapper.makeLabelLut(nucleiLabelList);
-    niivue_slice.current.updateGLVolume();
+  const updateNuclei = (visibility) => {
+    niivue_slice.current.setVolume(1, { hiddenLabels: visibility.flatMap((v, i) => (v ? [] : [i])) });
+    setNucleiVisibility(visibility);
   };
 
-  const handleNucleusChange = (index, event) => {
-    const visible = event.target.checked;
-    applyNucleiLut([index], visible);
-    setNucleiVisibility(prev => prev.map((v, i) => i === index ? visible : v));
-  };
+  const handleNucleusChange = (index, event) =>
+    updateNuclei(nucleiVisibility.map((v, i) => (i === index ? event.target.checked : v)));
 
-  const handleShowAllNuclei = (event) => {
-    const visible = event.target.checked;
-    const indices = nucleiLabelList.labels.map((_, i) => i).filter(i => i !== 0);
-    applyNucleiLut(indices, visible);
-    setNucleiVisibility(prev => prev.map((v, i) => i === 0 ? v : visible));
-  };
+  const handleShowAllNuclei = (event) =>
+    updateNuclei(nucleiVisibility.map((v, i) => i === 0 || event.target.checked));
 
   return (
       <div className="sidebar-and-niivue-container">
@@ -564,6 +588,7 @@ export const PathwaysNiivueCanvas = () => (
                 id="showMRI"
                 checked={isMRI}
                 onChange={handleMRIChange}
+                disabled={!isReady}
               />
               <label htmlFor="showMRI" style={{ marginLeft: "5px" }}>
                 Isotropic component (l0)
@@ -621,6 +646,7 @@ export const PathwaysNiivueCanvas = () => (
                 id="showAllNuclei"
                 checked={nucleiVisibility.slice(1).every(v => v)}
                 onChange={handleShowAllNuclei}
+                disabled={!isReady}
               />
               <label htmlFor="showAllNuclei" style={{ marginLeft: "5px" }}>
                 Show all
@@ -633,6 +659,7 @@ export const PathwaysNiivueCanvas = () => (
                   id={`nucleus-${index}`}
                   checked={nucleiVisibility[index]}
                   onChange={(event) => handleNucleusChange(index, event)}
+                  disabled={!isReady}
                 />
                 <span
                   style={{
@@ -659,6 +686,7 @@ export const PathwaysNiivueCanvas = () => (
                 id="showAllTracts"
                 checked={tractVisibility.every(v => v)}
                 onChange={handleShowAllTracts}
+                disabled={!isReady}
               />
               <label htmlFor="showAllTracts" style={{ marginLeft: "5px" }}>
                 Show all
@@ -671,6 +699,7 @@ export const PathwaysNiivueCanvas = () => (
                   id={`tract-${index}`}
                   checked={tractVisibility[index]}
                   onChange={(event) => handleTractChange(index, event)}
+                  disabled={!isReady}
                 />
                 <span
                   style={{
