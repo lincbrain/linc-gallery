@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Niivue, NVImage, DRAG_MODE } from "@niivue/niivue";
+import { NiiVue, DRAG_MODE, MULTIPLANAR_TYPE, OVERLAY_ALPHA_BLEND, OVERLAY_COLOR_BLEND, SLICE_TYPE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 
 const FILES = {
@@ -39,10 +39,10 @@ const LAYER_ORDER = ["t2w", "b0", "dec", "soma", "neurite", "blockface"];
 // Display windows follow the fiber_template figures: T2w and b0 up to their
 // 99.5th percentile in the brain, soma and neurite fractions from 0 to 1
 const SCALAR_LAYERS = {
-  t2w: { colormap: "gray", cal_min: 0, cal_max: 1549 },
-  b0: { colormap: "gray", cal_min: 0, cal_max: 1357 },
-  soma: { colormap: "turbo", cal_min: 0, cal_max: 1 },
-  neurite: { colormap: "turbo", cal_min: 0, cal_max: 1 },
+  t2w: { colormap: "gray", calMin: 0, calMax: 1549 },
+  b0: { colormap: "gray", calMin: 0, calMax: 1357 },
+  soma: { colormap: "turbo", calMin: 0, calMax: 1 },
+  neurite: { colormap: "turbo", calMin: 0, calMax: 1 },
 };
 const DEC_GAMMA = 1.6;
 
@@ -212,19 +212,13 @@ function clearOuterFaces(rgba, dims) {
   }
 }
 
+// A volume prepared from an uncompressed NIfTI in memory
+const loadBuffer = (nv, buffer, name) =>
+  nv.prepareVolume({ url: new File([buffer], name.replace(".gz", "")), isColorbarVisible: false });
+
 // An empty volume that sets the grid the viewer draws every layer on
-function makeEmptyGrid(sourceHeader, name) {
-  const { buffer } = makeNifti(sourceHeader, NII_UINT8, 1);
-  return NVImage.loadFromUrl({
-    url: name,
-    buffer,
-    name,
-    colormap: "gray",
-    cal_min: 0,
-    cal_max: 1,
-    colorbarVisible: false,
-  });
-}
+const makeEmptyGrid = (nv, sourceHeader, name) =>
+  loadBuffer(nv, makeNifti(sourceHeader, NII_UINT8, 1).buffer, name);
 
 // A small "i" button that shows a short note on hover, keyboard focus or tap.
 // The note is placed under the row, inside the sidebar, so it is never clipped.
@@ -323,25 +317,34 @@ function TemplateViewer() {
 
   React.useEffect(() => {
     let alive = true;
+    let attached;
     const controller = new AbortController();
 
     async function loadImages() {
       let nv = niivue.current;
       if (!nv) {
-        nv = new Niivue({
-          backColor: [0, 0, 0, 1],
-          isColorbar: true,
-          isRuler: false,
+        nv = new NiiVue({
+          backgroundColor: [0, 0, 0, 1],
+          isColorbarVisible: true,
+          isLegendVisible: false,
           crosshairWidth: 0,
-          multiplanarPadPixels: 50,
-          loadingText: "Loading...",
+          tileMargin: 50,
+          sliceType: SLICE_TYPE.MULTIPLANAR,
+          multiplanarType: MULTIPLANAR_TYPE.ROW,
+          secondaryDragMode: DRAG_MODE.slicer3D,
+          isRadiological: true,
+          isSagittalNoseLeft: false,
+          // Draw later layers over earlier ones
+          volumeOverlayAlphaBlend: OVERLAY_ALPHA_BLEND.UNION,
+          volumeOverlayColorBlend: OVERLAY_COLOR_BLEND.OVER,
+          placeholderText: "Loading...",
         });
+        // The mask is drawn as a magenta outline only, which stands out on every layer
+        nv.addColormap("templateMask", { R: [0, 255], G: [0, 0], B: [0, 255], A: [0, 255], labels: ["", "Brain"] });
         niivue.current = nv;
-        await nv.attachToCanvas(canvasRef.current);
-        await nv.setSliceType(nv.sliceTypeMultiplanar);
-        nv.setMultiplanarLayout(3);
-        nv.opts.dragMode = DRAG_MODE.slicer3D;
-        nv.opts.isRadiologicalConvention = true;
+        attached = nv.attachToCanvas(canvasRef.current);
+        await attached;
+        if (!alive) return;
       }
 
       // MRI channels, all on the 0.25 mm grid
@@ -351,10 +354,10 @@ function TemplateViewer() {
           Math.round(255 * Math.pow(v / 255, 1 / DEC_GAMMA))
         );
         const [mask, dec, ...scalars] = await Promise.all([
-          NVImage.loadFromUrl({ ...FILES.mask, colorbarVisible: false }),
+          nv.prepareVolume({ ...FILES.mask, colormap: "templateMask", atlasOutline: 1, isColorbarVisible: false }),
           fetchColorVolume(FILES.dec.url, { uint8Lut: decLut, signal: controller.signal }),
           ...scalarKeys.map((key) =>
-            NVImage.loadFromUrl({ ...FILES[key], ...SCALAR_LAYERS[key], colorbarVisible: false })
+            nv.prepareVolume({ ...FILES[key], ...SCALAR_LAYERS[key], isColorbarVisible: false })
           ),
         ]);
         if (!alive) return;
@@ -368,29 +371,19 @@ function TemplateViewer() {
         if (dec.rgba.length !== 4 * inBrain.length) throw new Error("Grids differ");
         for (let i = 0; i < inBrain.length; i++) if (!inBrain[i]) dec.rgba.fill(0, 4 * i, 4 * i + 4);
 
-        // Draw the mask as a magenta outline only, which stands out on every layer
-        mask.hdr.intent_code = 1002; // NIFTI_INTENT_LABEL
-        mask.setColormapLabel({ R: [0, 255], G: [0, 0], B: [0, 255], A: [0, 0], I: [0, 1] });
-
         const loaded = { mask };
         scalarKeys.forEach((key, i) => (loaded[key] = scalars[i]));
-        loaded.dec = await NVImage.loadFromUrl({
-          url: FILES.dec.name,
-          buffer: dec.buffer,
-          name: FILES.dec.name.replace(".gz", ""),
-          colorbarVisible: false,
-        });
-        loaded.grid250 = await makeEmptyGrid(dec.header, "grid_res-250um.nii");
+        loaded.dec = await loadBuffer(nv, dec.buffer, FILES.dec.name);
+        loaded.grid250 = await makeEmptyGrid(nv, dec.header, "grid_res-250um.nii");
         if (!alive) return;
         volumes.current = loaded;
         // Start on the sagittal, coronal and axial planes with the largest brain area
-        nv.scene.crosshairPos = [0.43, 0.5, 0.5];
+        nv.crosshairPos = [0.43, 0.5, 0.5];
         setIsReady(true);
       } catch (error) {
         if (!alive) return;
         console.error(error);
-        nv.opts.loadingText = "The template could not be loaded. Please refresh the page.";
-        nv.drawScene();
+        nv.placeholderText = "The template could not be loaded. Please refresh the page.";
         return;
       }
 
@@ -409,13 +402,7 @@ function TemplateViewer() {
           },
         });
         if (!alive) return;
-        const name = FILES.blockface.name.replace(".gz", "");
-        const volume = await NVImage.loadFromUrl({
-          url: name,
-          buffer: blockface.buffer,
-          name,
-          colorbarVisible: false,
-        });
+        const volume = await loadBuffer(nv, blockface.buffer, FILES.blockface.name);
         if (!alive) return;
         volumes.current = { ...volumes.current, blockface: volume, blockfaceHeader: blockface.header };
         setBlockfaceStatus({ state: "ready", progress: 100 });
@@ -445,16 +432,10 @@ function TemplateViewer() {
       smallScreen.removeEventListener("change", onScreenChange);
       cancelAnimationFrame(pendingFrame.current);
       renderCount.current++; // drop a redraw still waiting for the 0.15 mm grid
-      // NiiVue's window listeners would keep it, and the layers it shows, in memory
-      // after the page is left
+      // destroy() during the attachment would leave its listeners behind
       const nv = niivue.current;
-      if (nv) {
-        nv.cleanup();
-        nv.volumes = [];
-        nv.back = null;
-        nv.overlays = [];
-        niivue.current = null;
-      }
+      attached?.catch(() => {}).then(() => nv.destroy());
+      niivue.current = null;
       volumes.current = {};
       fineGrid.current = null;
     };
@@ -475,7 +456,7 @@ function TemplateViewer() {
       const showBlockface = visible.blockface && vols.blockface;
       let grid = vols.grid250;
       if (showBlockface) {
-        if (!fineGrid.current) fineGrid.current = makeEmptyGrid(vols.blockfaceHeader, "grid_res-150um.nii");
+        if (!fineGrid.current) fineGrid.current = makeEmptyGrid(nv, vols.blockfaceHeader, "grid_res-150um.nii");
         grid = await fineGrid.current;
         if (render !== renderCount.current) return; // a newer change has taken over
       } else {
@@ -484,28 +465,22 @@ function TemplateViewer() {
 
       const layers = LAYER_ORDER.filter((key) => visible[key] && vols[key]).map((key) => vols[key]);
       if (isOutline) layers.push(vols.mask);
-      layers.forEach((volume) => (volume.opacity = 1));
 
       // One colorbar for the soma and neurite fractions, which share a range.
       // None while the blockface is shown, as it covers the fractions.
       const fractions = showBlockface ? [] : ["neurite", "soma"].filter((key) => visible[key]);
       ["soma", "neurite"].forEach((key) => {
-        vols[key].colorbarVisible = key === fractions[0];
+        vols[key].isColorbarVisible = key === fractions[0];
       });
 
-      nv.opts.atlasOutline = isOutline ? 1 : 0;
-      nv.volumes = [grid, ...layers];
-      nv.back = nv.volumes[0];
-      nv.overlays = nv.volumes.slice(1);
-      nv.updateGLVolume();
+      nv.loadVolumes([grid, ...layers]);
     });
   }, [isReady, visible, isOutline]);
 
   React.useEffect(() => {
     const nv = niivue.current;
     if (!isReady || !nv) return;
-    nv.opts.crosshairWidth = isCrosshair ? 1 : 0;
-    nv.drawScene();
+    nv.crosshairWidth = isCrosshair ? 1 : 0;
   }, [isReady, isCrosshair]);
 
   const toggle = (key) => (event) => {

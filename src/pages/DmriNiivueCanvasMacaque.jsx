@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Niivue, DRAG_MODE } from "@niivue/niivue";
+import { NiiVue, DRAG_MODE, MULTIPLANAR_TYPE, OVERLAY_ALPHA_BLEND, OVERLAY_COLOR_BLEND, SLICE_TYPE } from "@niivue/niivue";
 import BrowserOnly from "@docusaurus/BrowserOnly";
 
 export const DmriNiivueCanvasMacaque = () => (
@@ -9,26 +9,37 @@ export const DmriNiivueCanvasMacaque = () => (
   const niivue_highres = React.useRef(null);
   const niivue_lowres = React.useRef(null);
 
+  const [isReady, setIsReady] = useState(false);
+
   React.useEffect(() => {
+    let alive = true;
+    let attached;
     async function loadImages() {
         if (niivue_highres.current && niivue_lowres.current) return;
 
-        niivue_highres.current = new Niivue({logLevel: 'debug',
-                                    backColor: [0, 0, 0, 1],
-                                    isColorbar: true,
-                                    isRuler: false,
+        const options = {
+                                    backgroundColor: [0, 0, 0, 1],
+                                    isColorbarVisible: true,
                                     crosshairWidth: 0,
-                                    multiplanarPadPixels: 50,
-                                });
-        niivue_lowres.current = new Niivue({logLevel: 'debug',
-                                    backColor: [0, 0, 0, 1],
-                                    isColorbar: true,
-                                    isRuler: false,
-                                    crosshairWidth: 0,
-                                    multiplanarPadPixels: 50,
-                                });
-        niivue_highres.current.attachToCanvas(document.getElementById('niivue-canvas-slice-macaque-highres'))
-        niivue_lowres.current.attachToCanvas(document.getElementById('niivue-canvas-slice-macaque-lowres'))
+                                    tileMargin: 50,
+                                    sliceType: SLICE_TYPE.MULTIPLANAR,
+                                    multiplanarType: MULTIPLANAR_TYPE.ROW,
+                                    secondaryDragMode: DRAG_MODE.slicer3D,
+                                    isRadiological: true,
+                                    isSagittalNoseLeft: false,
+                                    // Draw later layers over earlier ones
+                                    volumeOverlayAlphaBlend: OVERLAY_ALPHA_BLEND.UNION,
+                                    volumeOverlayColorBlend: OVERLAY_COLOR_BLEND.OVER,
+                                    placeholderText: 'Please do not refresh. Loading (~1 minute)...',
+                                };
+        niivue_highres.current = new NiiVue({ ...options, volumeIsNearestInterpolation: true });
+        niivue_lowres.current = new NiiVue(options);
+        attached = Promise.all([
+          niivue_highres.current.attachToCanvas(document.getElementById('niivue-canvas-slice-macaque-highres')),
+          niivue_lowres.current.attachToCanvas(document.getElementById('niivue-canvas-slice-macaque-lowres')),
+        ]);
+        await attached;
+        if (!alive) return;
 
         const imageListHighRes = [
             {
@@ -45,8 +56,8 @@ export const DmriNiivueCanvasMacaque = () => (
               name: "sub-M3_sample-Brain_acq-HighRes+MultiShell_desc-CSD+dec+scalar.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/707/fa1/707fa179-20a3-4d5b-bce6-a5f574836417",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 0.9,
+              calMin: 0,
+              calMax: 0.9,
             },
             {
               name: "sub-M3_sample-Brain_acq-HighRes+MultiShell_desc-CSD+tdi+univec.nii.gz",
@@ -57,8 +68,8 @@ export const DmriNiivueCanvasMacaque = () => (
               name: "sub-M3_sample-Brain_acq-HighRes+MultiShell_desc-CSD+tdi+scalar.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/0e4/ef2/0e4ef272-96d6-4df4-a408-6344032cece1",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 1100,
+              calMin: 0,
+              calMax: 1100,
             },
         ];
         const imageListLowRes = [
@@ -66,74 +77,63 @@ export const DmriNiivueCanvasMacaque = () => (
               name: "sub-M3_sample-Brain_acq-MultiDim_desc-T2w.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/34a/5a6/34a5a64e-927f-40a9-95e7-88b33fc6d8aa",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 75000,
+              calMin: 0,
+              calMax: 75000,
             },
             {
               name: "sub-M3_sample-Brain_acq-MultiDim_desc-MultiTE+fsoma.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/d5a/67c/d5a67cdd-b37d-4db1-b433-a2ca78cb80a4",
+              colormap: "turbo",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 1,
+              calMin: 0,
+              calMax: 1,
             },
             {
               name: "sub-M3_sample-Brain_acq-MultiDim_desc-MultiTE+fneurite.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/8b7/394/8b7394a4-a318-4fc6-9a53-c62fb1457f58",
+              colormap: "turbo",
               opacity: 0,
-              cal_min: 0,
-              cal_max: 1,
+              calMin: 0,
+              calMax: 1,
             },
             {
               name: "sub-M3_sample-Brain_acq-MultiDim_desc-MultiTE+Rsoma.nii.gz",
               url: "https://dandiarchive.s3.amazonaws.com/blobs/8e6/92f/8e692f33-d709-4da8-927a-2ae9d9f71d88",
+              colormap: "turbo",
               opacity: 0,
-              cal_min: 2,
-              cal_max: 8,
+              calMin: 2,
+              calMax: 8,
             },
         ];
 
-        // Initialize viewers
-        await niivue_lowres.current.setSliceType(niivue_lowres.current.sliceTypeMultiplanar);
-        niivue_lowres.current.setMultiplanarLayout(3);
-        niivue_lowres.current.opts.dragMode = DRAG_MODE.slicer3D;
-        niivue_lowres.current.opts.isRadiologicalConvention = true;
-        niivue_lowres.current.opts.loadingText = 'Please do not refresh. Loading (~1 minute)...'
-
-        await niivue_highres.current.setSliceType(niivue_highres.current.sliceTypeMultiplanar);
-        niivue_highres.current.setMultiplanarLayout(3);
-        niivue_highres.current.opts.dragMode = DRAG_MODE.slicer3D;
-        niivue_highres.current.opts.isRadiologicalConvention = true;
-        niivue_highres.current.opts.loadingText = 'Please do not refresh. Loading (~1 minute)...'
-
         // Load data
-        await niivue_lowres.current.loadVolumes(imageListLowRes);
-        niivue_lowres.current.setColormap(niivue_lowres.current.volumes[1].id, "turbo");
-        niivue_lowres.current.setColormap(niivue_lowres.current.volumes[2].id, "turbo");
-        niivue_lowres.current.setColormap(niivue_lowres.current.volumes[3].id, "turbo");
-        for (let i = 0; i < niivue_lowres.current.volumes.length; i++) {
-          niivue_lowres.current.volumes[i].colorbarVisible = false;
-        }
+        await niivue_lowres.current.loadVolumes(imageListLowRes.map((image) => ({ ...image, isColorbarVisible: false })));
+        if (!alive) return;
 
-        await niivue_highres.current.loadVolumes(imageListHighRes);
-        await niivue_highres.current.volumes[1].loadImgV1();
-        await niivue_highres.current.volumes[3].loadImgV1();
-        niivue_highres.current.setInterpolation(true); // V1 lines require nearest neighbor interpolation
-        niivue_highres.current.setModulationImage(niivue_highres.current.volumes[1].id, niivue_highres.current.volumes[2].id)
-        niivue_highres.current.setModulationImage(niivue_highres.current.volumes[3].id, niivue_highres.current.volumes[4].id)
-        for (let i = 0; i < niivue_highres.current.volumes.length; i++) {
-          niivue_highres.current.volumes[i].colorbarVisible = false;
-        }
-        niivue_highres.current.scene.crosshairPos = [0.66, 0.5, 0.5];
-
-        niivue_highres.current.updateGLVolume();
-        niivue_lowres.current.updateGLVolume();
+        await niivue_highres.current.loadVolumes(imageListHighRes.map((image) => ({ ...image, isColorbarVisible: false })));
+        if (!alive) return;
+        await niivue_highres.current.loadImgV1(1);
+        await niivue_highres.current.loadImgV1(3);
+        await niivue_highres.current.setModulationImage(niivue_highres.current.volumes[1].id, niivue_highres.current.volumes[2].id)
+        await niivue_highres.current.setModulationImage(niivue_highres.current.volumes[3].id, niivue_highres.current.volumes[4].id)
+        niivue_highres.current.crosshairPos = [0.66, 0.5, 0.5];
+        setIsReady(true);
       }
+
+    // destroy() during the attachment would leave its listeners behind
+    const cleanup = () => {
+      alive = false;
+      attached?.catch(() => {}).then(() => {
+        niivue_highres.current.destroy();
+        niivue_lowres.current.destroy();
+      });
+    };
 
     // Load only when the tab is first shown, not at page load
     const tabPanel = document.getElementById('niivue-canvas-slice-macaque-highres')?.closest('[role="tabpanel"]');
     if (!tabPanel || !tabPanel.hasAttribute('hidden')) {
       loadImages();
-      return;
+      return cleanup;
     }
 
     // Load once the tab becomes visible
@@ -144,7 +144,10 @@ export const DmriNiivueCanvasMacaque = () => (
       }
     });
     observer.observe(tabPanel, { attributes: true, attributeFilter: ['hidden'] });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cleanup();
+    };
   }, []);
 
   // Handlers for displaying each volume with checkboxes
@@ -156,85 +159,47 @@ export const DmriNiivueCanvasMacaque = () => (
   const [isSomaRadius, setIsSomaRadius] = useState(false);
   const [isCrosshair, setIsCrosshair] = useState(false);
 
-  // Force NiiVue to re-measure canvas dimensions after it becomes visible.
   const showLowResCanvas = isSoma || isNeurite || isSomaRadius;
-  React.useEffect(() => {
-    if (showLowResCanvas) {
-      niivue_lowres.current?.resizeListener();
-    } else {
-      niivue_highres.current?.resizeListener();
-    }
-  }, [showLowResCanvas]);
 
   const handleMRIChange = (event) => {
       const mriState = event.target.checked;
-      niivue_highres.current.volumes[0].opacity = mriState ? 1 : 0;
-      niivue_highres.current.updateGLVolume();
+      niivue_highres.current.setVolume(0, { opacity: mriState ? 1 : 0 });
       setIsMRI(mriState);
     };
   const handleFODFChange = (event) => {
       const fodfState = event.target.checked;
-      niivue_highres.current.volumes[1].opacity = fodfState ? 1 : 0;
-      niivue_highres.current.updateGLVolume();
+      niivue_highres.current.setVolume(1, { opacity: fodfState ? 1 : 0 });
       setIsFODF(fodfState);
     };
   const handleDensityChange = (event) => {
       const densityState = event.target.checked;
-      niivue_highres.current.volumes[3].opacity = densityState ? 1 : 0;
-      niivue_highres.current.updateGLVolume();
+      niivue_highres.current.setVolume(3, { opacity: densityState ? 1 : 0 });
       setIsDensity(densityState);
     };
+  // One scale at a time: the soma and neurite fractions share theirs
+  const updateLowRes = (soma, neurite, somaRadius) => {
+      const nv = niivue_lowres.current;
+      nv.setVolume(0, { opacity: (soma || neurite || somaRadius) ? 1 : 0 });
+      nv.setVolume(1, { opacity: soma ? 1 : 0, isColorbarVisible: soma && !somaRadius });
+      nv.setVolume(2, { opacity: neurite ? 1 : 0, isColorbarVisible: neurite && !soma && !somaRadius });
+      nv.setVolume(3, { opacity: somaRadius ? 1 : 0, isColorbarVisible: somaRadius });
+    };
   const handleSomaChange = (event) => {
-      const somaState = event.target.checked;
-      const neuriteVisible = niivue_lowres.current.volumes[2].opacity > 0;
-      const somaRadiusVisible = niivue_lowres.current.volumes[3].opacity > 0;
-
-      niivue_lowres.current.volumes[0].opacity = (somaState || neuriteVisible || somaRadiusVisible) ? 1 : 0;
-      niivue_lowres.current.volumes[1].opacity = somaState ? 1 : 0;
-
-      niivue_lowres.current.volumes[3].colorbarVisible = somaRadiusVisible;
-      niivue_lowres.current.volumes[1].colorbarVisible = !somaRadiusVisible && (somaState || neuriteVisible);
-      niivue_lowres.current.volumes[2].colorbarVisible = false;
-
-      niivue_lowres.current.updateGLVolume();
-      setIsSoma(somaState);
+      updateLowRes(event.target.checked, isNeurite, isSomaRadius);
+      setIsSoma(event.target.checked);
     };
   const handleNeuriteChange = (event) => {
-      const neuriteState = event.target.checked;
-      const somaVisible = niivue_lowres.current.volumes[1].opacity > 0;
-      const somaRadiusVisible = niivue_lowres.current.volumes[3].opacity > 0;
-
-      niivue_lowres.current.volumes[0].opacity = (somaVisible || neuriteState || somaRadiusVisible) ? 1 : 0;
-      niivue_lowres.current.volumes[2].opacity = neuriteState ? 1 : 0;
-
-      niivue_lowres.current.volumes[3].colorbarVisible = somaRadiusVisible;
-      niivue_lowres.current.volumes[1].colorbarVisible = !somaRadiusVisible && (somaVisible || neuriteState);
-      niivue_lowres.current.volumes[2].colorbarVisible = false;
-
-      niivue_lowres.current.updateGLVolume();
-      setIsNeurite(neuriteState);
+      updateLowRes(isSoma, event.target.checked, isSomaRadius);
+      setIsNeurite(event.target.checked);
     };
   const handleSomaRadiusChange = (event) => {
-      const somaRadiusState = event.target.checked;
-      const somaVisible = niivue_lowres.current.volumes[1].opacity > 0;
-      const neuriteVisible = niivue_lowres.current.volumes[2].opacity > 0;
-
-      niivue_lowres.current.volumes[0].opacity = (somaVisible || neuriteVisible || somaRadiusState) ? 1 : 0;
-      niivue_lowres.current.volumes[3].opacity = somaRadiusState ? 1 : 0;
-
-      niivue_lowres.current.volumes[3].colorbarVisible = somaRadiusState;
-      niivue_lowres.current.volumes[1].colorbarVisible = !somaRadiusState && (somaVisible || neuriteVisible);
-      niivue_lowres.current.volumes[2].colorbarVisible = false;
-
-      niivue_lowres.current.updateGLVolume();
-      setIsSomaRadius(somaRadiusState);
+      updateLowRes(isSoma, isNeurite, event.target.checked);
+      setIsSomaRadius(event.target.checked);
     };
   const handleCrosshairChange = (event) => {
       const crosshairState = event.target.checked;
-      niivue_highres.current.opts.crosshairWidth = crosshairState ? 1 : 0;
-      niivue_highres.current.drawScene();
-      niivue_lowres.current.opts.crosshairWidth = crosshairState ? 1 : 0;
-      niivue_lowres.current.drawScene();
+      niivue_highres.current.crosshairWidth = crosshairState ? 1 : 0;
+      niivue_lowres.current.crosshairWidth = crosshairState ? 1 : 0;
       setIsCrosshair(crosshairState);
     };
 
@@ -252,6 +217,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showMRI"
                 checked={isMRI}
                 onChange={handleMRIChange}
+                disabled={!isReady}
               />
               <label htmlFor="showMRI" style={{ marginLeft: "5px" }}>
                 Isotropic component (l0)
@@ -263,6 +229,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showFODF"
                 checked={isFODF}
                 onChange={handleFODFChange}
+                disabled={!isReady}
               />
               <label htmlFor="showFODF" style={{ marginLeft: "5px" }}>
                 Direction-encoded color (DEC) map
@@ -274,6 +241,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showDensity"
                 checked={isDensity}
                 onChange={handleDensityChange}
+                disabled={!isReady}
               />
               <label htmlFor="showDensity" style={{ marginLeft: "5px" }}>
                 Tract density
@@ -288,6 +256,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showSoma"
                 checked={isSoma}
                 onChange={handleSomaChange}
+                disabled={!isReady}
               />
               <label htmlFor="showSoma" style={{ marginLeft: "5px" }}>
                 Intra-soma signal fraction
@@ -299,6 +268,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showNeurite"
                 checked={isNeurite}
                 onChange={handleNeuriteChange}
+                disabled={!isReady}
               />
               <label htmlFor="showNeurite" style={{ marginLeft: "5px" }}>
                 Intra-neurite signal fraction
@@ -310,6 +280,7 @@ export const DmriNiivueCanvasMacaque = () => (
                 id="showSomaRadius"
                 checked={isSomaRadius}
                 onChange={handleSomaRadiusChange}
+                disabled={!isReady}
               />
               <label htmlFor="showSomaRadius" style={{ marginLeft: "5px" }}>
                 Soma radius

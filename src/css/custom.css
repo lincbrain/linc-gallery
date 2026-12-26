@@ -152,6 +152,112 @@ input[type="radio"] {
   min-width: 0;
 }
 
+/* NiiVue sizes its drawing buffer from the displayed size of the canvas */
+.niivue-container canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Controls above the canvas and a status line below it, after the NiiVue demos */
+.toolbar-and-niivue-container {
+  height: calc(90vh - 11rem);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.toolbar-and-niivue-container .niivue-container {
+  position: relative;
+  min-height: 0;
+}
+
+.toolbar-and-niivue-container canvas {
+  position: absolute;
+}
+
+.viewer-toolbar,
+.viewer-status {
+  display: flex;
+  padding: 6px 12px;
+  background-color: var(--ifm-background-surface-color);
+}
+
+.viewer-toolbar {
+  position: relative;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.viewer-toolbar label {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.viewer-toolbar select {
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 6px;
+  background-color: var(--ifm-background-color);
+}
+
+.viewer-toolbar input[type="color"] {
+  width: 32px;
+  padding: 0;
+}
+
+.viewer-toolbar summary {
+  cursor: pointer;
+}
+
+.viewer-toolbar dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+}
+
+.viewer-toolbar dt {
+  font-weight: 600;
+}
+
+.viewer-toolbar dd {
+  margin: 0;
+}
+
+.viewer-toolbar details > div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 6px;
+  background-color: var(--ifm-background-surface-color);
+}
+
+.viewer-toolbar select:disabled {
+  opacity: 0.5;
+}
+
+/* One line high even when empty, so that messages never resize the canvas */
+.viewer-status {
+  justify-content: space-between;
+  gap: 24px;
+  min-height: calc(1lh + 12px);
+  white-space: pre-wrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .viewer-card {
   border: 1px solid #e0e0e0;
   border-radius: 8px;
@@ -190,6 +296,11 @@ input[type="radio"] {
   max-width: 93vw;
   min-height: 80vh;
   max-height: 80vh;
+}
+/* Room for the tab bar */
+.viewer-card .tabs-container iframe {
+  min-height: calc(90vh - 11rem);
+  max-height: calc(90vh - 11rem);
 }
 /* Prevent NiiVue canvas redrawing upon tab switch, since Docusaurus collapses the canvas with the hidden attribute. */
 .viewer-card-content {
